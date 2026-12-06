@@ -928,6 +928,7 @@ What happens under the hood on `stream`:
 5. **Map response back to canonical output**
    - Stream chunks are mapped into normalized stream events.
    - Final output is accumulated into a normalized `AssistantMessage` (`id`, `model`, `timestamp` as Unix milliseconds, `usage`, `stop_reason`, `content`, etc.).
+   - For OpenAI Responses and Codex, an explicit refusal sets `stop_reason` to `"refusal"`. Refusal text is not emitted as ordinary answer text. An empty successful response without a refusal still has `stop_reason: "stop"`.
 
 Why this matters:
 - A transcript produced by one provider can be reused with another provider without manually rewriting message structure.
