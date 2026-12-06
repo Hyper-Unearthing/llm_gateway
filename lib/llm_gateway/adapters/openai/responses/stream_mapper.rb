@@ -29,14 +29,18 @@ module LlmGateway
               output_item_done_patches(data)
             when "response.content_part.added"
               content_part_added_patches(data)
-            when "response.content_part.done", "response.output_text.done"
+            when "response.content_part.done"
               content_part_done_patches(data)
+            when "response.output_text.done"
+              text_finished_patches(data, data[:text]) + container_file_citation_patches(data)
+            when "response.refusal.delta", "response.refusal.done"
+              refusal_patches
             when "response.code_interpreter_call_code.delta"
               code_interpreter_code_delta_patches(data)
             when "response.code_interpreter_call.in_progress", "response.code_interpreter_call.interpreting", "response.code_interpreter_call.completed", "response.code_interpreter_call_code.done"
               []
             when "response.output_text.delta"
-              [ { type: :text_delta, delta: data[:delta] || "" } ]
+              text_delta_patches(data, data[:delta].to_s)
             when "response.function_call_arguments.delta"
               [ { type: :tool_delta, delta: data[:delta] || "" } ]
             when "response.function_call_arguments.done"
@@ -123,7 +127,7 @@ module LlmGateway
             when "code_interpreter_call"
               code_interpreter_done_patches(data[:output_index] || 0, item)
             when "message"
-              container_file_citation_patches(item)
+              message_content_patches(item, data[:output_index]) + container_file_citation_patches(item)
             else
               []
             end
@@ -131,19 +135,71 @@ module LlmGateway
 
           def content_part_added_patches(data)
             part = data[:part] || {}
+            return refusal_patches if part[:type] == "refusal"
             return [] unless part[:type] == "output_text"
 
-            [ { type: :text_start, delta: "" } ]
+            key = text_part_key(data)
+            return [] if text_by_part.key?(key)
+
+            start_text_patches(key)
           end
 
           def content_part_done_patches(data)
             part = data[:part] || {}
-            return [] unless part.empty? || part[:type] == "output_text"
+            case part[:type]
+            when "output_text"
+              text_finished_patches(data, part[:text]) + container_file_citation_patches(data)
+            when "refusal"
+              refusal_patches
+            else
+              []
+            end
+          end
 
-            citations = container_file_citation_patches(data)
-            return citations unless accumulator.active_block_type == :text
+          def message_content_patches(item, output_index)
+            Array(item[:content]).each_with_index.flat_map do |part, content_index|
+              content_part_done_patches(output_index:, content_index:, part:)
+            end
+          end
 
-            [ { type: :text_end, delta: "" } ] + citations
+          def text_delta_patches(data, delta)
+            key = text_part_key(data)
+            patches = @active_text_part == key ? [] : start_text_patches(key)
+            text_by_part[key] << delta
+            patches << { type: :text_delta, delta: }
+          end
+
+          def text_finished_patches(data, final_text)
+            key = text_part_key(data)
+            emitted = text_by_part[key].to_s
+            # The final text is a snapshot, not another delta. Recover its
+            # missing suffix without repeating text already sent to callers.
+            suffix = final_text.delete_prefix(emitted) if final_text.is_a?(String) && final_text.start_with?(emitted)
+            patches = suffix.nil? || suffix.empty? ? [] : text_delta_patches(data, suffix)
+            if @active_text_part == key
+              @active_text_part = nil
+              patches << { type: :text_end, delta: "" }
+            end
+            patches
+          end
+
+          def start_text_patches(key)
+            @active_text_part = key
+            text_by_part[key] ||= +""
+            [ { type: :text_start, delta: "" } ]
+          end
+
+          def text_part_key(data)
+            [ data[:output_index] || 0, data[:content_index] || 0 ]
+          end
+
+          def text_by_part
+            @text_by_part ||= {}
+          end
+
+          def refusal_patches
+            @refused = true
+            []
           end
 
           def code_interpreter_code_delta_patches(data)
@@ -221,6 +277,9 @@ module LlmGateway
 
           def response_completed_patches(response)
             response ||= {}
+            content_patches = Array(response[:output]).each_with_index.flat_map do |item, output_index|
+              item[:type] == "message" ? message_content_patches(item, output_index) : []
+            end
             patch = {
               type: :message_delta,
               delta: {
@@ -233,10 +292,7 @@ module LlmGateway
             }
             patch[:usage] = usage(response) if response.key?(:usage)
 
-            [
-              patch,
-              { type: :message_end }
-            ]
+            content_patches + [ patch, { type: :message_end } ]
           end
 
           def usage(response)
@@ -271,6 +327,8 @@ module LlmGateway
           end
 
           def stop_reason_for(response)
+            return "refusal" if @refused
+
             output = response[:output] || []
             last_item = output.last || {}
 
