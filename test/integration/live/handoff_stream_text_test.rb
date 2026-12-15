@@ -17,8 +17,8 @@ class HandoffStreamTextLiveTest < Test
     # Use models that can follow the mixed-provider transcript.
     case pair[:name]
     when "groq_completions"
-      # GPT-OSS and Qwen 3.8 miscounted repeated turns; Qwen 3.6 passed.
-      pair.merge(model: "qwen/qwen3.6-27b", options: { temperature: 0, max_completion_tokens: 8192, reasoning: "default" })
+      # Use explicit high reasoning to count repeated archived turns.
+      pair.merge(model: "qwen/qwen3.8-27b", options: { temperature: 0, max_completion_tokens: 8192, reasoning: "high" })
     when "openai_apikey_completions"
       pair.merge(model: "gpt-6.1-terra", options: {})
     else
