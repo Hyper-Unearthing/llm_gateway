@@ -20,7 +20,7 @@ class HandoffStreamReasoningLiveTest < Test
     when "openai_apikey_responses"
       pair.merge(model: "gpt-6.1-terra")
     when "groq_completions"
-      pair.merge(model: "qwen/qwen3.6-27b", options: { temperature: 0, max_completion_tokens: 8192, reasoning: "default" })
+      pair.merge(model: "qwen/qwen3.8-27b", options: { temperature: 0, max_completion_tokens: 8192, reasoning: "high" })
     else
       pair
     end

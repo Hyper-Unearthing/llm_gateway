@@ -165,7 +165,7 @@ class ModelCatalogTest < Test
   end
 
   test "catalog includes text generation models without tool calling" do
-    model = LlmGateway.models.fetch("openai/gpt-3.5-turbo")
+    model = LlmGateway.models.fetch("groq/allam-2-7b")
 
     assert model.supports?(:text_generation)
     refute model.supports?(:tool_calling)
