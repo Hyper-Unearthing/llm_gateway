@@ -1,0 +1,36 @@
+# Synthetic SSE regression fixture; no live traffic or credentials were recorded.
+---
+http_interactions:
+- request:
+    method: post
+    uri: https://chatgpt.com/backend-api/codex/responses
+    body:
+      encoding: UTF-8
+      string: '{"model":"gpt-6-astra","instructions":"Write a plain-text summary.","input":[{"role":"user","content":[{"type":"input_text","text":"The user chose the blue design."}]}],"store":false,"include":["reasoning.encrypted_content"],"stream":true,"tools":[]}'
+    headers:
+      Content-Type:
+      - application/json
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      Content-Type:
+      - text/event-stream
+    body:
+      encoding: UTF-8
+      string: |+
+        event: response.created
+        data: {"type":"response.created","response":{"id":"resp_refusal","model":"gpt-6-astra","created_at":1780000000,"status":"in_progress","output":[]}}
+
+        event: response.refusal.delta
+        data: {"type":"response.refusal.delta","output_index":0,"content_index":0,"item_id":"msg_refusal","delta":"I can't provide a summary."}
+
+        event: response.refusal.done
+        data: {"type":"response.refusal.done","output_index":0,"content_index":0,"item_id":"msg_refusal","refusal":"I can't provide a summary."}
+
+        event: response.completed
+        data: {"type":"response.completed","response":{"id":"resp_refusal","model":"gpt-6-astra","created_at":1780000000,"status":"completed","output":[{"id":"msg_refusal","type":"message","role":"assistant","content":[{"type":"refusal","refusal":"I can't provide a summary."}]}],"usage":{"input_tokens":24,"output_tokens":7,"total_tokens":31}}}
+
+  recorded_at: Thu, 28 May 2026 14:13:20 GMT
+recorded_with: VCR 6.4.0

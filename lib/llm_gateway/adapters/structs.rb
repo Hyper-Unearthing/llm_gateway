@@ -90,11 +90,13 @@ class PartialAssistantMessage < BaseStruct
     Types.Instance(ToolResult) |
     Types.Instance(ServerToolResult)
 
+  StopReason = Types::String.enum("stop", "length", "tool_use", "toolUse", "error", "aborted", "refusal")
+
   attribute? :id, Types::String.optional
   attribute? :model, Types::String.optional
   attribute? :role, Types::String.enum("assistant").optional
   attribute :timestamp, Types::Integer
-  attribute? :stop_reason, Types::String.enum("stop", "length", "tool_use", "toolUse", "error", "aborted").optional
+  attribute? :stop_reason, StopReason.optional
   attribute? :content, Types::Array.of(ContentBlock).optional
 
   def self.new(attributes = {})
@@ -192,7 +194,7 @@ class AssistantMessage < PartialAssistantMessage
   attribute :model, Types::String
   attribute :usage, Types::Hash
   attribute :role, Types::String.enum("assistant")
-  attribute :stop_reason, Types::String.enum("stop", "length", "tool_use", "toolUse", "error", "aborted")
+  attribute :stop_reason, StopReason
   attribute :provider, Types::String
   attribute :api, Types::String
   attribute? :error_message, Types::String.optional
