@@ -21,7 +21,7 @@ module LlmGateway
       end
 
       def stream(messages, **kwargs, &block)
-        post_stream("messages", build_body(messages, **kwargs), &block)
+        post_stream("messages", build_body(messages, **kwargs), terminal: SSEStream::MESSAGES, &block)
       end
 
       def get_oauth_access_token(access_token:, refresh_token:, expires_at:, &block)

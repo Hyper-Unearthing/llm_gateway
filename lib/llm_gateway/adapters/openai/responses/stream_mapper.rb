@@ -10,9 +10,9 @@ module LlmGateway
       module Responses
         class StreamMapper < LlmGateway::Adapters::StreamMapper
           def map(chunk, &block)
-            event_type = chunk[:event]
             data = chunk[:data] || {}
-            raise_stream_error!(data, overload_codes: [ "server_is_overloaded" ]) if event_type == "error" || data[:error] || data[:type] == "error"
+            event_type = chunk[:event] || data[:type]
+            SSEStream.check_error!(event_type, data)
 
             push_patches(patches_for(event_type, data), &block)
           end

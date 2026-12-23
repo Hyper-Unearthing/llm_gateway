@@ -18,7 +18,7 @@ module LlmGateway
         adapter = adapter_class.build(**(request[:config] || {}))
 
         body = Enumerator.new do |yielder|
-          adapter.raw_stream(
+          terminal = adapter.raw_stream(
             request[:messages],
             model: model,
             system: request[:system],
@@ -27,6 +27,9 @@ module LlmGateway
           ) do |chunk|
             yielder << encode_sse(chunk)
           end
+          yielder << "data: [DONE]\n\n" if terminal == SSEStream::DONE
+        rescue Errors::APIStatusError, Errors::OverloadError, Errors::PromptTooLong => e
+          yielder << encode_sse(event: "error", data: { message: e.message, code: e.code })
         end
 
         [ 200, { "content-type" => "text/event-stream", "cache-control" => "no-cache" }, body ]

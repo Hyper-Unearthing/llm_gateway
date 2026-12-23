@@ -18,7 +18,7 @@ module LlmGateway
           model_definition: model
         )
 
-        client.stream(
+        terminal = client.stream(
           normalize_messages(message),
           tools: tools,
           system: normalize_system(system),
@@ -27,7 +27,7 @@ module LlmGateway
           mapper.map(chunk, &block)
         end
 
-        mapper.result
+        mapper.finish(terminal, &block)
       end
 
       def resolve_model!(model)

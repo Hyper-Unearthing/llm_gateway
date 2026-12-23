@@ -94,6 +94,7 @@ class GroqOptionMapperTest < Test
       yield({ data: { choices: [ { delta: { content: "hi" } } ] } })
       yield({ data: { choices: [ { finish_reason: "stop" } ] } })
       yield({ data: { choices: [], usage: {} } })
+      "[DONE]"
     end
   end
 end
