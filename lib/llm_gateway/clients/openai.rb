@@ -155,7 +155,7 @@ module LlmGateway
         uri = URI(endpoint)
         http = Net::HTTP.new(uri.host, uri.port)
         http.use_ssl = true
-        http.read_timeout = 480
+        http.read_timeout = STREAM_READ_TIMEOUT
         http.open_timeout = 10
 
         body.merge!(stream: true)
