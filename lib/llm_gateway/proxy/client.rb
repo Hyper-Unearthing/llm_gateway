@@ -21,7 +21,7 @@ module LlmGateway
         uri = URI("#{url}#{path}")
         http = Net::HTTP.new(uri.host, uri.port)
         http.use_ssl = uri.scheme == "https"
-        http.read_timeout = 480
+        http.read_timeout = BaseClient::STREAM_READ_TIMEOUT
         http.open_timeout = 10
 
         request = Net::HTTP::Post.new(uri)

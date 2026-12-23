@@ -6,6 +6,9 @@ require "json"
 
 module LlmGateway
   class BaseClient
+    # Limit silence between socket reads, not the total generation time.
+    STREAM_READ_TIMEOUT = 60
+
     attr_reader :api_key, :base_endpoint
 
     def initialize(api_key:)
@@ -63,7 +66,7 @@ module LlmGateway
       uri = URI(endpoint)
       http = Net::HTTP.new(uri.host, uri.port)
       http.use_ssl = true
-      http.read_timeout = 480
+      http.read_timeout = STREAM_READ_TIMEOUT
       http.open_timeout = 10
       body.merge!(stream: true)
       request = Net::HTTP::Post.new(uri)
