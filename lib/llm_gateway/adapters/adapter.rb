@@ -233,7 +233,14 @@ module LlmGateway
       end
 
       def normalize_messages(message)
-        message.is_a?(String) ? [ { role: "user", content: message } ] : message
+        return [ { role: "user", content: message } ] if message.is_a?(String)
+        return message unless message.is_a?(Array)
+
+        message.map do |entry|
+          next entry unless entry.is_a?(Hash) && entry[:role] == "agent"
+
+          entry.merge(role: "developer")
+        end
       end
     end
   end
