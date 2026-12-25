@@ -177,6 +177,8 @@ The tests load `.env` through the existing test helper. Cloudflare needs `CLOUDF
 
 ## Stream Options
 
+In a transcript, `{ role: "agent", content: "Keep replies short." }` is an alias for a `developer` message. The adapter sends it as `developer` or applies its usual fallback to `user`, without changing the original transcript.
+
 Pass options to `stream` as keyword arguments alongside `tools:` and `system:`:
 
 ```ruby
