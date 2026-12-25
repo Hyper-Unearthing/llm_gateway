@@ -3,6 +3,7 @@
 require "net/http"
 require "stringio"
 require "json"
+require_relative "sse_stream"
 
 module LlmGateway
   class BaseClient
@@ -61,7 +62,7 @@ module LlmGateway
       process_response(response)
     end
 
-    def post_stream(url_part, body = nil, extra_headers = {}, &block)
+    def post_stream(url_part, body = nil, extra_headers = {}, terminal: SSEStream::DONE, &block)
       endpoint = "#{base_endpoint}/#{url_part.sub(%r{^/}, "")}"
       uri = URI(endpoint)
       http = Net::HTTP.new(uri.host, uri.port)
@@ -85,45 +86,13 @@ module LlmGateway
           handle_error(response)
         end
 
-        parse_sse_stream(response, &block)
+        # Leave Net::HTTP's request block nonlocally: a normal block exit
+        # drains the body, even when the provider has already finished.
+        return SSEStream.read(response, terminal, &block)
       end
     end
 
     protected
-
-    def parse_sse_stream(response)
-      buffer = +""
-      response.read_body do |chunk|
-        buffer << chunk
-        while (idx = buffer.index("\n\n"))
-          raw_event = buffer.slice!(0, idx + 2)
-          event_type = nil
-          data_lines = []
-
-          raw_event.each_line do |line|
-            line = line.chomp
-            if line.start_with?("event:")
-              event_type = line.sub(/^event:\s*/, "")
-            elsif line.start_with?("data:")
-              data_lines << line.sub(/^data:\s*/, "")
-            end
-          end
-
-          next if data_lines.empty?
-
-          data_str = data_lines.join("\n")
-          next if data_str == "[DONE]"
-
-          data = begin
-            JSON.parse(data_str).deep_symbolize_keys
-          rescue JSON::ParserError
-            { raw: data_str }
-          end
-
-          yield({ event: event_type, data: data })
-        end
-      end
-    end
 
     def make_request(endpoint, method, params = nil, extra_headers = {})
       uri = URI(endpoint)

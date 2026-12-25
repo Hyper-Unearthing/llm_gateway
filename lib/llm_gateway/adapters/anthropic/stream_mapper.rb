@@ -11,6 +11,10 @@ module LlmGateway
         def map(chunk, &block)
           case chunk[:event]
           when "message_start"
+            # Some streams only report input counts at message_start.
+            @input_usage = chunk.dig(:data, :message, :usage).to_h.slice(
+              :input_tokens, :cache_creation_input_tokens, :cache_read_input_tokens
+            )
             delta = {
               id: chunk.dig(:data, :message, :id),
               model: chunk.dig(:data, :message, :model),
@@ -83,7 +87,8 @@ module LlmGateway
             data = chunk[:data] || {}
             delta = normalize_message_delta(data[:delta] || {})
             patch = { type: :message_delta, delta: }
-            patch[:usage] = normalized_usage(data[:usage]) if data.key?(:usage)
+            usage = @input_usage.to_h.merge(data[:usage].to_h)
+            patch[:usage] = normalized_usage(usage) unless usage.empty?
 
             accumulator.push(patch, &block)
           when "message_stop"
@@ -92,7 +97,7 @@ module LlmGateway
           when "ping"
             nil
           when "error"
-            raise_stream_error!(chunk.dig(:data, :error) || {}, overload_codes: [ "overloaded_error" ])
+            SSEStream.check_error!("error", chunk[:data] || {})
           end
         end
 

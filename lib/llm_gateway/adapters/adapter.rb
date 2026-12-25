@@ -122,11 +122,11 @@ module LlmGateway
           model_definition: model
         )
 
-        raw_stream(message, model: model, tools: tools, system: system, **options) do |chunk|
+        terminal = raw_stream(message, model: model, tools: tools, system: system, **options) do |chunk|
           mapper.map(chunk, &block)
         end
 
-        mapper.result
+        mapper.finish(terminal, &block)
       end
 
       # Resolves a candidate to its canonical catalog definition before streaming.

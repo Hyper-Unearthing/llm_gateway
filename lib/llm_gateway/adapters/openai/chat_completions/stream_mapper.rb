@@ -9,16 +9,29 @@ module LlmGateway
         class StreamMapper < LlmGateway::Adapters::StreamMapper
           def map(chunk, &block)
             data = chunk[:data] || {}
-            raise_stream_error!(data, overload_codes: [ "server_is_overloaded" ]) if chunk[:event] == "error" || data[:error] || data[:type] == "error"
+            SSEStream.check_error!(chunk[:event], data)
 
             push_patches(patches_for(data), &block)
+            @final_usage = usage(data) if data[:usage].present?
+          end
+
+          def finish(terminal, &block)
+            unless terminal == SSEStream::DONE && accumulator.message_hash[:stop_reason]
+              raise Errors::APIConnectionError, "Chat stream requires both finish_reason and [DONE]"
+            end
+
+            if @final_usage
+              accumulator.push({ type: :message_delta, delta: {}, usage: @final_usage }, &block)
+            end
+            accumulator.push({ type: :message_end }, &block)
+            result
           end
 
           private
 
           def patches_for(data)
             choices = data[:choices] || []
-            return final_usage_patches(data) if choices.empty?
+            return [] if choices.empty?
 
             choice = choices.first || {}
             delta = choice[:delta] || {}
@@ -200,19 +213,6 @@ module LlmGateway
                 type: :message_delta,
                 delta: { stop_reason: normalize_stop_reason(finish_reason) }
               }
-            ]
-          end
-
-          def final_usage_patches(data)
-            patch = {
-              type: :message_delta,
-              delta: {}
-            }
-            patch[:usage] = usage(data) if data.key?(:usage)
-
-            [
-              patch,
-              { type: :message_end }
             ]
           end
 

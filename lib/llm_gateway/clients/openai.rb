@@ -68,7 +68,7 @@ module LlmGateway
         body[:tools] = tools if tools
         body.merge!(options)
 
-        post_stream("responses", body, &block)
+        post_stream("responses", body, terminal: SSEStream::RESPONSES, &block)
       end
 
       def get_oauth_access_token(access_token:, refresh_token:, expires_at:, account_id: nil, &block)
@@ -175,7 +175,7 @@ module LlmGateway
             handle_error(response)
           end
 
-          parse_sse_stream(response, &block)
+          return SSEStream.read(response, SSEStream::RESPONSES, &block)
         end
       end
 

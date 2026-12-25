@@ -45,39 +45,17 @@ module LlmGateway
             raise Errors::APIStatusError.new("Proxy request failed with status #{response.code}: #{body}", nil)
           end
 
-          parse_sse_stream(response, &block)
+          return SSEStream.read(response, terminal, &block)
         end
       end
 
       private
 
-      def parse_sse_stream(response)
-        buffer = +""
-        response.read_body do |chunk|
-          buffer << chunk
-          while (idx = buffer.index("\n\n"))
-            raw_event = buffer.slice!(0, idx + 2)
-            event_type = nil
-            data_lines = []
-
-            raw_event.each_line do |line|
-              line = line.chomp
-              event_type = line.sub(/^event:\s*/, "") if line.start_with?("event:")
-              data_lines << line.sub(/^data:\s*/, "") if line.start_with?("data:")
-            end
-
-            next if data_lines.empty?
-
-            data_str = data_lines.join("\n")
-            next if data_str == "[DONE]"
-
-            data = begin
-              JSON.parse(data_str).deep_symbolize_keys
-            rescue JSON::ParserError
-              { raw: data_str }
-            end
-            yield({ event: event_type, data: data })
-          end
+      def terminal
+        case Protocol.dump_adapter(adapter_class)
+        when "openai-completions", "groq-completions" then SSEStream::DONE
+        when "openai-responses", "openai-codex" then SSEStream::RESPONSES
+        when "anthropic-messages" then SSEStream::MESSAGES
         end
       end
     end
